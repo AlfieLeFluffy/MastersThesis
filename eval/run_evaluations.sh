@@ -6,17 +6,23 @@ repo_dir="$(cd -- "${script_dir}/.." && pwd)"
 source "${script_dir}/venv.sh"
 
 usage() {
-    echo "Usage: $0 IMAGE_FILE KERNEL_DIRECTORY DECONKIT_EXECUTABLE" >&2
+    echo "Usage: $0 IMAGE_FILE KERNEL_DIRECTORY DECONKIT_EXECUTABLE OUTPUT_FILE" >&2
 }
 
-if [[ "$#" -ne 3 ]]; then
+if [[ "$#" -ne 4 ]]; then
     usage
     exit 2
 fi
 
-image_filepath="$(realpath -- "$1")"
-kernel_directorypath="$(realpath -- "$2")"
-deconkit_executable="$(realpath -- "$3")"
+image_filename="$1"
+kernel_directory="$2"
+deconkit_filename="$3"
+output_filename="$4"
+
+image_filepath="$(realpath -- "$image_filename")"
+kernel_directorypath="$(realpath -- "$kernel_directory")"
+deconkit_executable="$(realpath -- "$deconkit_filename")"
+output_filepath="$(realpath -- "$output_filename")"
 
 if [[ ! -f "$image_filepath" ]]; then
     echo "Image file not found: $image_filepath" >&2
@@ -52,19 +58,23 @@ cleanup() {
     deactivate_venv
 }
 trap cleanup EXIT
-rm -f -- out.tmp
+rm -f -- $output_filepath
+
+echo -e "Image: ${image_filename}"
+echo -e "DeconKit: ${deconkit_filename}"
+echo -e "Output: ${output_filename}"
 
 for index in "${!kernels[@]}"; do
     kernel_path="${kernels[$index]}"
-    output_filepath="${output_directory}/kernel_${index}_output.png"
+    image_output_filepath="${output_directory}/kernel_${index}_output.png"
 
-    echo "${kernels[$index]}"
+    echo "Kernel: ${kernels[$index]}"
     "$deconkit_executable" \
         --input "$image_filepath" \
         --kernel "$kernel_path" \
-        --output "$output_filepath" \
+        --output "$image_output_filepath" \
         --action conv \
-        -v >> out.tmp
-    python3 "${script_dir}/compare.py" "$image_filepath" "$output_filepath"
-    echo -e "" >> out.tmp
+        -v >> $output_filepath
+    python3 "${script_dir}/compare.py" "$image_filepath" "$image_output_filepath"
+    echo -e "" >> $output_filepath
 done
