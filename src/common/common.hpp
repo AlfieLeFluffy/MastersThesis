@@ -14,10 +14,15 @@
 #include <string>
 #include <stdexcept>
 #include <unordered_map>
+#include <complex>
 
 #include "common/structs.hpp"
 
 using namespace std;
+
+using ComplexFloat = complex<float>;
+
+constexpr double pi = 3.14159265358979323846;
 
 /*
 *   Class keeping track of chrono timing clocks.
@@ -61,3 +66,5 @@ public:
 };
 
 string insert_filename_suffix(const std::string& filename, const std::string& suffix);
+
+bool check_power_two(size_t value);

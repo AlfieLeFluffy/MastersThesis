@@ -17,13 +17,13 @@ if(NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|NVHPC")
 endif()
 
 # Acceleartion setup
-set(ACCEL_BACKEND "none" CACHE STRING "Acceleration implementation (none, openmp, openacc, cuda)")
-set_property(CACHE ACCEL_BACKEND PROPERTY STRINGS default openmp openacc cuda)
+set(ACCEL_BACKEND "default" CACHE STRING "Acceleration implementation (default, openmp, openacc, cuda)")
+set_property(CACHE ACCEL_BACKEND PROPERTY STRINGS default none openmp openacc cuda)
 
-if(NOT ACCEL_BACKEND MATCHES "^(none|openmp|openacc|cuda)$")
+if(NOT ACCEL_BACKEND MATCHES "^(default|none|openmp|openacc|cuda)$")
   message(FATAL_ERROR
-    "Invalid ACCEL_BACKEND '${CONVOLUTION_BACKEND}'. "
-    "Choose none, openmp, openacc, or cuda.")
+    "Invalid ACCEL_BACKEND '${ACCEL_BACKEND}'. "
+    "Choose default, none, openmp, openacc, or cuda.")
 endif()
 
 if(ACCEL_BACKEND STREQUAL "openmp")

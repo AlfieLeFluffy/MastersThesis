@@ -13,3 +13,5 @@
 #include "common/structs.hpp"
 
 Array2D<float> convolve(const Array2D<float>& image, const Array2D<float>& kernel);
+
+Array2D<float> dftconvolve(const Array2D<float>& image, const Array2D<float>& kernel);

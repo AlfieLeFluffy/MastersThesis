@@ -28,3 +28,9 @@ Array2D<float> convolve(const Array2D<float>& image,
     }
     return output;
 }
+
+Array2D<float> dftconvolve(const Array2D<float>& image,
+                           const Array2D<float>& kernel)
+{
+    return ConvInternal::dft_convolve(image, kernel);
+}
