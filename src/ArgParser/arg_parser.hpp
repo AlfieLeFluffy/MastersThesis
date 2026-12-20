@@ -22,6 +22,10 @@
 #define ARG_OUTPUT_FILENAME "output,o"
 #define ARG_KERNEL_FILENAME "kernel,k"
 #define ARG_DECONVOLUTION_METHOD "deconvolution,d"
+#define ARG_WIENER_K "wiener-k"
+#define ARG_TIKHONOV_LAMBDA "tikhonov-lambda"
+#define ARG_TIKHONOV_ORDER "tikhonov-order"
+#define ARG_RL_ITERATIONS "rl-iterations"
 
 #define VM_ACTION "action"
 #define VM_VERBOSE "verbose"
@@ -30,6 +34,10 @@
 #define VM_OUTPUT_FILENAME "output"
 #define VM_KERNEL_FILENAME "kernel"
 #define VM_DECONVOLUTION_METHOD "deconvolution"
+#define VM_WIENER_K "wiener-k"
+#define VM_TIKHONOV_LAMBDA "tikhonov-lambda"
+#define VM_TIKHONOV_ORDER "tikhonov-order"
+#define VM_RL_ITERATIONS "rl-iterations"
 
 void validate(boost::any& value,
               const std::vector<std::string>& values,
@@ -39,6 +47,11 @@ void validate(boost::any& value,
 void validate(boost::any& value,
               const std::vector<std::string>& values,
               DeconvolutionType*,
+              int);
+
+void validate(boost::any& value,
+              const std::vector<std::string>& values,
+              TikhonovRegularizationOrder*,
               int);
 
 ProgramArgs parse_arguments(int argc, char** argv);

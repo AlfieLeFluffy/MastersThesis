@@ -1,0 +1,27 @@
+set(DECONV_BACKEND_SOURCE backends/default/deconv.cpp)
+
+if(ACCEL_BACKEND STREQUAL "openmp")
+    set(DECONV_BACKEND_SOURCE backends/openmp/deconv.cpp)
+    find_package(OpenMP REQUIRED COMPONENTS CXX)
+elseif(ACCEL_BACKEND STREQUAL "openacc")
+    set(DECONV_BACKEND_SOURCE backends/openacc/deconv.cpp)
+    find_package(OpenACC REQUIRED COMPONENTS CXX)
+elseif(ACCEL_BACKEND STREQUAL "cuda")
+    set(DECONV_BACKEND_SOURCE backends/cuda/deconv.cu)
+endif()
+
+add_library(Deconv deconv.cpp ${DECONV_BACKEND_SOURCE})
+
+if(ACCEL_BACKEND STREQUAL "openmp")
+    target_link_libraries(Deconv PRIVATE OpenMP::OpenMP_CXX)
+    target_compile_definitions(Deconv PUBLIC OPENMP)
+elseif(ACCEL_BACKEND STREQUAL "openacc")
+    target_link_libraries(Deconv PRIVATE OpenACC::OpenACC_CXX)
+    target_compile_definitions(Deconv PUBLIC OPENACC)
+elseif(ACCEL_BACKEND STREQUAL "cuda")
+    target_compile_definitions(Deconv PUBLIC CUDA)
+    set_target_properties(Deconv PROPERTIES CUDA_SEPARABLE_COMPILATION ON)
+endif()
+
+target_include_directories(Deconv PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
+target_link_libraries(Deconv PUBLIC libs)

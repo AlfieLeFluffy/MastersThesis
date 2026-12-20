@@ -15,6 +15,8 @@
 #include "HDFParser/hdf_parser.hpp"
 #include "ImgParser/img_parser.hpp"
 #include "Conv/conv.hpp"
+#include "Deconv/deconv.hpp"
+
 #define FFTCONVOLVE_THRESHOLD   8192
 
 using namespace std;
@@ -74,7 +76,6 @@ int main(int argc, char** argv )
             imgOut = imgGray;
             break;
         case ActionType::conv:
-            imgOut = convolve(imgGray, kernel);
             if (kernel.height * kernel.width < FFTCONVOLVE_THRESHOLD){
                 imgOut = convolve(imgGray, kernel);
             } 
@@ -83,7 +84,7 @@ int main(int argc, char** argv )
             }
             break;
         case ActionType::deconv:
-            throw NotImplemented("deconv");
+            imgOut = deconvolve(imgGray, kernel, args);
             break;
     }
 
@@ -105,7 +106,7 @@ int main(int argc, char** argv )
     Stats
     */
 
-    if (args.verbose) stats.printout();
+    if (args.verbose) stats.print();
 
     return EXIT_SUCCESS;
 }

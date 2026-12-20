@@ -11,6 +11,8 @@
 #include <iostream>
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
+#include <limits>
 #include <string>
 #include <boost/program_options.hpp>
 
@@ -63,12 +65,40 @@ void validate(boost::any& value,
 
     if (type == "wiener") {
         value = DeconvolutionType::wiener;
+    } else if (type == "tikhonov") {
+        value = DeconvolutionType::tikhonov;
     } else if (type == "richardson-lucy" || type == "richardson_lucy" || type == "rl") {
         value = DeconvolutionType::richardson_lucy;
-    } else if (type == "bregman") {
-        value = DeconvolutionType::bregman;
+    } else if (type == "split-bregman" || type == "split_bregman" || type == "bregman") {
+        value = DeconvolutionType::split_bregman;
+    } else if (type == "stochastic") {
+        value = DeconvolutionType::stochastic;
     } else {
         throw po::invalid_option_value(type);
+    }
+}
+
+void validate(boost::any& value,
+              const std::vector<std::string>& values,
+              TikhonovRegularizationOrder*,
+              int)
+{
+    po::validators::check_first_occurrence(value);
+    string order = po::validators::get_single_string(values);
+    transform(order.begin(), order.end(), order.begin(),
+              [](unsigned char character) {
+                  return static_cast<char>(tolower(character));
+              });
+
+    if (order == "identity") {
+        value = TikhonovRegularizationOrder::identity;
+    } else if (order == "first-derivative" || order == "first_derivative") {
+        value = TikhonovRegularizationOrder::first_derivative;
+    } else if (order == "laplacian" || order == "second-derivative" ||
+               order == "second-derivative-laplacian") {
+        value = TikhonovRegularizationOrder::laplacian;
+    } else {
+        throw po::invalid_option_value(order);
     }
 }
 
@@ -85,23 +115,63 @@ ProgramArgs parse_arguments(int argc, char** argv)
 {
     // Declare the supported options.
     po::options_description desc("Allowed options");
-    desc.add_options()
+    po::options_description general_options("General options");
+    general_options.add_options()
         (ARG_HELP, "produce help message")
         (ARG_VERBOSE, "verbose state")
         (ARG_INPUT_FILENAME, po::value<string>(), "input file")
         (ARG_OUTPUT_FILENAME, po::value<string>(), "output file")
         (ARG_KERNEL_FILENAME, po::value<string>(), "HDF5 PSF/kernel file")
-        (ARG_DECONVOLUTION_METHOD,
-            po::value<DeconvolutionType>()->default_value(DeconvolutionType::wiener, "wiener"),
-            "deconvolution method: "
-            "wiener, richardson-lucy, or bregman"
-        )
         (ARG_ACTION,
             po::value<ActionType>()->default_value( ActionType::deconv,"deconv"), 
             "action type (also possitional): "
             "pass, conv, deconv"
         )
     ;
+
+    po::options_description deconvolution_method_options("Deconvolution method");
+    deconvolution_method_options.add_options()
+        (ARG_DECONVOLUTION_METHOD,
+            po::value<DeconvolutionType>()->default_value(DeconvolutionType::wiener, "wiener"),
+            "deconvolution method: "
+            "wiener, tikhonov, richardson-lucy, split-bregman, or stochastic"
+        )
+    ;
+
+    po::options_description wiener_options("Wiener parameters");
+    wiener_options.add_options()
+        (ARG_WIENER_K,
+            po::value<double>()->default_value(0.1),
+            "noise-to-signal power ratio K (must be non-negative)"
+        )
+    ;
+
+    po::options_description tikhonov_options("Tikhonov parameters");
+    tikhonov_options.add_options()
+        (ARG_TIKHONOV_LAMBDA,
+            po::value<double>()->default_value(0.1),
+            "regularization parameter lambda (must be non-negative)"
+        )
+        (ARG_TIKHONOV_ORDER,
+            po::value<TikhonovRegularizationOrder>()->default_value(
+                TikhonovRegularizationOrder::first_derivative, "first-derivative"),
+            "regularization order: identity, first-derivative, or laplacian"
+        )
+    ;
+
+    po::options_description richardson_lucy_options("Richardson-Lucy parameters");
+    richardson_lucy_options.add_options()
+        (ARG_RL_ITERATIONS,
+            po::value<long long>()->default_value(5),
+            "iteration count (must be positive)"
+        )
+    ;
+
+    desc.add(general_options)
+        .add(deconvolution_method_options)
+        .add(wiener_options)
+        .add(tikhonov_options)
+        .add(richardson_lucy_options);
 
     po::positional_options_description positional;
     positional.add(VM_ACTION, 1);
@@ -125,27 +195,34 @@ ProgramArgs parse_arguments(int argc, char** argv)
 
 
     if (vm.count(VM_HELP)) {
-        cout << desc << "\n";
+        std::cout << desc << "\n";
         exit(1);
     }
 
-    if (!(vm.count(VM_INPUT_FILENAME))){
-        cerr << "ERROR: An input file '--input' is required." << endl;
-        exit(1);
-    }
+    if (!(vm.count(VM_INPUT_FILENAME)))
+        throw std::invalid_argument("--input is required.");
 
-    if (!(vm.count(VM_KERNEL_FILENAME))){
-        cerr << "ERROR: An input file '--kernel' is required." << endl;
-        exit(1);
-    }
+    if (!(vm.count(VM_KERNEL_FILENAME)))
+        throw std::invalid_argument("--kernel is required.");
 
     args.input_filename = vm[VM_INPUT_FILENAME].as<string>();
     args.kernel_filename = vm[VM_KERNEL_FILENAME].as<string>();
     args.action = vm[VM_ACTION].as<ActionType>();
     args.decon_type = vm[VM_DECONVOLUTION_METHOD].as<DeconvolutionType>();
+    args.wiener_k = vm[VM_WIENER_K].as<double>();
+    args.tikhonov_lambda = vm[VM_TIKHONOV_LAMBDA].as<double>();
+    args.tikhonov_order = vm[VM_TIKHONOV_ORDER].as<TikhonovRegularizationOrder>();
+    const long long rl_iterations = vm[VM_RL_ITERATIONS].as<long long>();
+    if (rl_iterations <= 0)
+        throw std::invalid_argument("--rl-iterations must be positive");
+    if (static_cast<uintmax_t>(rl_iterations) > numeric_limits<size_t>::max())
+        throw std::invalid_argument("--rl-iterations is too large");
+    args.richardson_lucy_iterations = static_cast<size_t>(rl_iterations);
+
     if (vm.count(VM_OUTPUT_FILENAME))
         args.output_filename = vm[VM_OUTPUT_FILENAME].as<string>();
 
+    args.validate();
     if (args.verbose) {
         print_arguments(args);
     }
@@ -160,42 +237,69 @@ ProgramArgs parse_arguments(int argc, char** argv)
 *
 */
 void print_arguments(ProgramArgs args){
-    cout << "--------------DeconKit-Start--------------" << endl;
-    cout << "Action:\t\t\t";
+    std::cout << "--------------DeconKit-Start--------------" << endl;
+    std::cout << "Action:\t\t\t";
     switch (args.action) {
         case ActionType::pass:
-            cout << "pass";
+            std::cout << "pass";
             break;
         case ActionType::conv:
-            cout << "conv";
+            std::cout << "conv";
             break;
         case ActionType::deconv:
-            cout << "deconv";
+            std::cout << "deconv";
             break;
     }
-    cout << '\n';
+    std::cout << '\n';
     
     if (args.action == ActionType::deconv){
-        cout << "Deconvolution method:\t";
+        std::cout << "Deconvolution method:\t";
         switch (args.decon_type) {
             case DeconvolutionType::wiener:
-                cout << "Wiener";
+                std::cout << "Wiener";
+                break;
+            case DeconvolutionType::tikhonov:
+                std::cout << "Tikhonov";
                 break;
             case DeconvolutionType::richardson_lucy:
-                cout << "Richardson-Lucy";
+                std::cout << "Richardson-Lucy";
                 break;
-            case DeconvolutionType::bregman:
-                cout << "Bregman";
+            case DeconvolutionType::split_bregman:
+                std::cout << "Split-Bregman";
+                break;
+            case DeconvolutionType::stochastic:
+                std::cout << "Stochastic";
                 break;
         }
-        cout << '\n';
+        std::cout << '\n';
+        if (args.decon_type == DeconvolutionType::wiener)
+            std::cout << "Wiener K:\t\t" << args.wiener_k << '\n';
+        else if (args.decon_type == DeconvolutionType::tikhonov) {
+            std::cout << "Tikhonov lambda:\t" << args.tikhonov_lambda << '\n';
+            std::cout << "Tikhonov order:\t\t";
+            switch (args.tikhonov_order) {
+                case TikhonovRegularizationOrder::identity:
+                    std::cout << "identity";
+                    break;
+                case TikhonovRegularizationOrder::first_derivative:
+                    std::cout << "first-derivative";
+                    break;
+                case TikhonovRegularizationOrder::laplacian:
+                    std::cout << "laplacian";
+                    break;
+            }
+            std::cout << '\n';
+        } else if (args.decon_type == DeconvolutionType::richardson_lucy) {
+            std::cout << "Richardson-Lucy iterations:\t"
+                 << args.richardson_lucy_iterations << '\n';
+        }
     }
 
-    cout << "--------------------" << endl;
-    cout << "Input file:\t\t" << args.input_filename << "\n";
-    cout << "Kernel file:\t" << args.kernel_filename << "\n";
+    std::cout << "--------------------" << endl;
+    std::cout << "Input file:\t" << args.input_filename << "\n";
+    std::cout << "Kernel file:\t" << args.kernel_filename << "\n";
     if (!args.output_filename.empty())
-        cout << "Output file:\t" << args.output_filename << "\n";
+        std::cout << "Output file:\t" << args.output_filename << "\n";
 
-    cout << "--------------------" << endl;
+    std::cout << "--------------------" << endl;
 }
