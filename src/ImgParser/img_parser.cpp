@@ -168,6 +168,7 @@ namespace ImageParserUtil{
         Array2D<float> grayscale;
         grayscale.width = image.width;
         grayscale.height = image.height;
+        grayscale.pixel_count = pixel_count;
         grayscale.values.resize(pixel_count);
 
         for (size_t pixel = 0; pixel < pixel_count; ++pixel) {

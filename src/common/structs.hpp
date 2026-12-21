@@ -225,6 +225,23 @@ struct Array2D {
         return output;
     }
 
+    void validate_array(const char* name) const
+    {
+        if (width == 0 || height == 0 || height > std::numeric_limits<size_t>::max() / width || values.size() != width * height) {
+            throw std::invalid_argument(std::string(name) + " must have non-zero dimensions and matching data");
+        }
+
+        const size_t max_dimension = static_cast<size_t>(std::numeric_limits<ptrdiff_t>::max());
+        if (width > max_dimension || height > max_dimension || values.size() > max_dimension) {
+            throw std::invalid_argument(std::string(name) + " dimensions are too large");
+        }
+
+        /*for (const float value : array.values) {
+            if (!std::isfinite(value) || value < 0.0f)
+                throw std::invalid_argument(std::string(name) + " values must be finite and non-negative");
+        }*/
+    }
+
     template <typename U>
     Array2D operator+(const U& scalar) const
     {
@@ -296,6 +313,45 @@ struct Array2D {
         return total;
     }
 
+    Array2D clamp(float min_value, float max_value) const
+    {
+        validate_storage();
+        Array2D output = Array2D::zeros(width, height);
+        const auto loop_count = checked_loop_count(values.size());
+
+        #ifdef OPENMP
+        #pragma omp parallel for schedule(static) if(loop_count >= 4096)
+        #endif
+        for (std::ptrdiff_t index = 0; index < loop_count; ++index) {
+            const size_t pixel = static_cast<size_t>(index);
+            output.values[pixel] = std::clamp(values[pixel], min_value, max_value);
+        }
+        return output;
+    }
+
+    Array2D abs() const
+    {
+        validate_storage();
+        Array2D output = Array2D::zeros(width, height);
+        const auto loop_count = checked_loop_count(values.size());
+
+        #ifdef OPENMP
+        #pragma omp parallel for schedule(static) if(loop_count >= 4096)
+        #endif
+        for (std::ptrdiff_t index = 0; index < loop_count; ++index) {
+            const size_t pixel = static_cast<size_t>(index);
+            output.values[pixel] = std::abs(values[pixel]);
+        }
+        return output;
+    }
+
+    Array2D<float> normalize() const
+    {
+        validate_storage();
+        const float array_sum = sum();
+        return copy() / (array_sum == 0.0f ? 1.0f : array_sum);
+    }
+
     Array2D transpose() const
     {
         Array2D output = Array2D(height, width);
@@ -330,6 +386,14 @@ struct Array2D {
                 }
             }
         }
+        return output;
+    }
+
+    Array2D copy() const
+    {
+        validate_storage();
+        Array2D output = Array2D::zeros(width, height);
+        output.values.assign(values.begin(), values.end());
         return output;
     }
 
@@ -427,7 +491,8 @@ struct ProgramArgs{
         TikhonovRegularizationOrder::first_derivative;
     size_t richardson_lucy_iterations = 50;
 
-    void validate(){
+    void validate() const
+    {
 
         if (!isfinite(wiener_k) || wiener_k < 0.0)
             throw std::invalid_argument("--wiener-k must be finite and non-negative");

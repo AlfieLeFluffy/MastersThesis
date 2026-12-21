@@ -31,6 +31,13 @@ Array2D<float> richardson_lucy_deconvolve(const Array2D<float>&,
     throw NotImplemented("CUDA Richardson-Lucy deconvolution");
 }
 
+Array2D<float> wavelet_richardson_lucy_deconvolve(const Array2D<float>&,
+                                          const Array2D<float>&,
+                                          const ProgramArgs&)
+{
+    throw NotImplemented("CUDA Wavelet-Richardson-Lucy deconvolution");
+}
+
 Array2D<float> split_bregman_deconvolve(const Array2D<float>&,
                                         const Array2D<float>&,
                                         const ProgramArgs&)

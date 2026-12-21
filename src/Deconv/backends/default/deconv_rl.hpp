@@ -10,64 +10,24 @@
 
 #pragma once
 
-#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <limits>
-#include <stdexcept>
-#include <string>
 
 #include "Conv/conv_internal.hpp"
 #include "common/structs.hpp"
+#include "Deconv/backends/deconv_errors.hpp"
 
 namespace DeconvRL
 {
 
-    inline void validate_richardson_lucy_array(
-        const Array2D<float>& array,
-        const char* name)
-    {
-        if (array.width == 0 || array.height == 0 ||
-            array.height > std::numeric_limits<size_t>::max() / array.width ||
-            array.values.size() != array.width * array.height) {
-            throw std::invalid_argument(
-                std::string(name) + " must have non-zero dimensions and matching data");
-        }
-
-        const size_t max_dimension =
-            static_cast<size_t>(std::numeric_limits<ptrdiff_t>::max());
-        if (array.width > max_dimension || array.height > max_dimension ||
-            array.values.size() > max_dimension) {
-            throw std::invalid_argument(std::string(name) + " dimensions are too large");
-        }
-
-        for (const float value : array.values) {
-            if (!std::isfinite(value) || value < 0.0f)
-                throw std::invalid_argument(std::string(name) + " values must be finite and non-negative");
-        }
-    }
-
-    inline Array2D<float> richardson_lucy_deconvolve(
-        const Array2D<float>& image,
-        const Array2D<float>& kernel,
-        const ProgramArgs& args)
-    {
-        validate_richardson_lucy_array(image, "image");
-        validate_richardson_lucy_array(kernel, "kernel");
-
-        double kernel_sum = kernel.sum();
-        if (!std::isfinite(kernel_sum) || kernel_sum <= 0.0)
-            throw std::invalid_argument("Richardson-Lucy kernel must have positive finite mass");
-
-        const Array2D<float> normalized_kernel = kernel / kernel_sum;
-
-        const size_t pixel_count = image.values.size();
-        const auto loop_count = static_cast<ptrdiff_t>(pixel_count);
-        const auto image_width = static_cast<ptrdiff_t>(image.width);
+    inline Array2D<double> generate_sensitivity(const Array2D<float>& image, const Array2D<float>& normalized_kernel){
         Array2D<float> ones = Array2D<float>::ones(image.width, image.height);
         Array2D<double> sensitivity = Array2D<double>::zeros(image.width, image.height);
+        const ptrdiff_t loop_count = static_cast<ptrdiff_t>(image.pixel_count);
+        const size_t image_width = image.width; 
         int sensitivity_error = 0;
-        
+
         for (ptrdiff_t index = 0; index < loop_count; ++index) 
         {
             const ptrdiff_t x = index % image_width;
@@ -75,105 +35,131 @@ namespace DeconvRL
             const double value = ConvInternal::correlate_pixel<double>(
                 ones, normalized_kernel, x, y, false);
             if (!std::isfinite(value) || value < 0.0) {
-                sensitivity_error = 1;
+                sensitivity_error = 8;
                 continue;
             }
             sensitivity.values[static_cast<size_t>(index)] = value;
         }
+        check_rl_error(sensitivity_error);
+        
+        return sensitivity;
+    }
 
-        if (sensitivity_error)
-            throw std::overflow_error("Richardson-Lucy sensitivity is not finite");
+    inline Array2D<float> generate_ratio(
+            const Array2D<float>& image, 
+            const Array2D<float>& estimate, 
+            const Array2D<float>& normalized_kernel, 
+            Array2D<float>& ratios
+        ){
+        const auto loop_count = static_cast<ptrdiff_t>(image.pixel_count);
+        const size_t image_width = image.width;
+        const double max_double = std::numeric_limits<float>::max();
+        int ratio_error = 0;
+        
+        for (ptrdiff_t index = 0; index < loop_count; ++index) {
+            const ptrdiff_t x = index % image_width;
+            const ptrdiff_t y = index / image_width;
+            const double prediction = ConvInternal::convolve_pixel<double>(estimate, normalized_kernel, x, y, false);
+            const double observation = image.values[static_cast<size_t>(index)];
+            if (!std::isfinite(prediction) || prediction < 0.0) {
+                ratio_error |= 1;
+            } else if (prediction == 0.0) {
+                if (observation > 0.0)
+                    ratio_error |= 2;
+                ratios.values[static_cast<size_t>(index)] = 0.0f;
+            } else {
+                const double ratio = observation / prediction;
+                if (!std::isfinite(ratio) || ratio > max_double) {
+                    ratio_error |= 4;
+                } else {
+                    ratios.values[static_cast<size_t>(index)] = static_cast<float>(ratio);
+                }
+            }
+        }
+        check_rl_error(ratio_error);
 
-        double image_sum = 0.0;
-        for (const float value : image.values)
-            image_sum += value;
-        const float initial_estimate =
-            static_cast<float>(image_sum / static_cast<double>(pixel_count));
-        Array2D<float> estimate =
-            Array2D<float>::ones(image.width, image.height) * initial_estimate;
-        Array2D<float> ratios = Array2D<float>::zeros(image.width, image.height);
-        Array2D<double> corrections =
-            Array2D<double>::zeros(image.width, image.height);
+        return ratios;
+    }
+
+    inline Array2D<double> generate_correction(
+            const Array2D<float>& ratios, 
+            const Array2D<float>& normalized_kernel
+        ){
+        const auto loop_count = static_cast<ptrdiff_t>(ratios.pixel_count);
+        const size_t image_width = ratios.width;
+        Array2D<double> corrections = Array2D<double>::zeros(ratios.width, ratios.height);
+        int correction_error = 0;
+        
+        for (ptrdiff_t index = 0; index < loop_count; ++index) {
+            const ptrdiff_t x = index % image_width;
+            const ptrdiff_t y = index / image_width;
+            const double value = ConvInternal::correlate_pixel<double>(ratios, normalized_kernel, x, y, false);
+            if (!std::isfinite(value) || value < 0.0) {
+                correction_error = 16;
+                continue;
+            }
+            corrections.values[static_cast<size_t>(index)] = value;
+        }
+        check_rl_error(correction_error);
+
+        return corrections;
+    }
+
+    inline Array2D<float> update_estimate(
+        const Array2D<float>& estimate, 
+        const Array2D<double>& corrections, 
+        const Array2D<double>& sensitivity
+    ){
+        const auto loop_count = static_cast<ptrdiff_t>(estimate.pixel_count);
         const double max_float = std::numeric_limits<float>::max();
+        Array2D<float> updated_estimate = Array2D<float>::zeros(estimate.width, estimate.height);
+        int update_error = 0;
+
+        for (ptrdiff_t index = 0; index < loop_count; ++index) {
+            const size_t pixel = static_cast<size_t>(index);
+            const double norm = sensitivity.values[pixel];
+            if (norm == 0.0) {
+                updated_estimate.values[pixel] = 0.0f;
+                continue;
+            }
+            const double updated = (static_cast<double>(estimate.values[pixel]) * corrections.values[pixel]) / norm;
+            if (!std::isfinite(updated) || updated < 0.0 || updated > max_float) {
+                update_error = 16;
+                continue;
+            }
+            updated_estimate.values[pixel] = static_cast<float>(updated);
+        }
+        check_rl_error(update_error);
+
+        return updated_estimate;
+    }
+
+    inline Array2D<float> richardson_lucy_deconvolve(
+        const Array2D<float>& image,
+        const Array2D<float>& kernel,
+        const ProgramArgs& args)
+    {
+        image.validate_array("image");
+        kernel.validate_array("kernel");
+
+        const double initial_estimate = image.sum() / static_cast<double>(image.pixel_count);
+        const Array2D<float> normalized_kernel = kernel.normalize();
+        Array2D<float> estimate = Array2D<float>::ones(image.width, image.height) * initial_estimate;
+        Array2D<float> ratios = Array2D<float>::zeros(image.width, image.height);
+        Array2D<double> corrections = Array2D<double>::zeros(image.width, image.height);
+        Array2D<double> sensitivity = generate_sensitivity(image, normalized_kernel);
 
         for (size_t iteration = 0;
              iteration < args.richardson_lucy_iterations;
              ++iteration) 
         {
-            int ratio_error = 0;
-            
-            for (ptrdiff_t index = 0; index < loop_count; ++index) {
-                const ptrdiff_t x = index % image_width;
-                const ptrdiff_t y = index / image_width;
-                const double prediction = ConvInternal::convolve_pixel<double>(
-                    estimate, normalized_kernel, x, y, false);
-                const double observation = image.values[static_cast<size_t>(index)];
-                if (!std::isfinite(prediction) || prediction < 0.0) {
-                    ratio_error |= 1;
-                } else if (prediction == 0.0) {
-                    if (observation > 0.0)
-                        ratio_error |= 2;
-                    ratios.values[static_cast<size_t>(index)] = 0.0f;
-                } else {
-                    const double ratio = observation / prediction;
-                    if (!std::isfinite(ratio) || ratio > max_float) {
-                        ratio_error |= 4;
-                    } else {
-                        ratios.values[static_cast<size_t>(index)] =
-                            static_cast<float>(ratio);
-                    }
-                }
-            }
-            if (ratio_error & 1)
-                throw std::overflow_error("Richardson-Lucy forward projection is not finite");
-            if (ratio_error & 2)
-                throw std::domain_error("Richardson-Lucy kernel cannot explain a positive image pixel");
-            if (ratio_error & 4)
-                throw std::overflow_error("Richardson-Lucy ratio exceeds the supported range");
-
-            int correction_error = 0;
-            
-            for (ptrdiff_t index = 0; index < loop_count; ++index) {
-                const ptrdiff_t x = index % image_width;
-                const ptrdiff_t y = index / image_width;
-                const double value = ConvInternal::correlate_pixel<double>(
-                    ratios, normalized_kernel, x, y, false);
-                if (!std::isfinite(value) || value < 0.0) {
-                    correction_error = 1;
-                    continue;
-                }
-                corrections.values[static_cast<size_t>(index)] = value;
-            }
-            if (correction_error)
-                throw std::overflow_error("Richardson-Lucy back-projection is not finite");
-
+            ratios = generate_ratio(image, estimate, normalized_kernel, ratios);
+            corrections = generate_correction(ratios, normalized_kernel);
             const auto multiplicative_update = estimate.emul(corrections);
-
-            int update_error = 0;
-            
-            for (ptrdiff_t index = 0; index < loop_count; ++index) {
-                const size_t pixel = static_cast<size_t>(index);
-                const double norm = sensitivity.values[pixel];
-                if (norm == 0.0) {
-                    estimate.values[pixel] = 0.0f;
-                    continue;
-                }
-                const double updated = multiplicative_update.values[pixel] / norm;
-                if (!std::isfinite(updated) || updated < 0.0 || updated > max_float) {
-                    update_error = 1;
-                    continue;
-                }
-                estimate.values[pixel] = static_cast<float>(updated);
-            }
-            if (update_error)
-                throw std::overflow_error("Richardson-Lucy estimate exceeds the supported range");
+            estimate = update_estimate(estimate, corrections, sensitivity);
         }
 
-        Array2D<float> output = Array2D<float>::zeros(image.width, image.height);
-        
-        for (size_t index = 0; index < pixel_count; ++index)
-            output.values[index] =
-                std::clamp(estimate.values[index], 0.0f, 1.0f);
+        Array2D<float> output = estimate.clamp(0.0f, 1.0f);
         return output;
     }
 }

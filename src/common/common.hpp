@@ -21,6 +21,7 @@
 using namespace std;
 
 using ComplexFloat = complex<float>;
+using ComplexDouble = complex<double>;
 
 constexpr double pi = 3.14159265358979323846;
 

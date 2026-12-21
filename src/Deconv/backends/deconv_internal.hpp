@@ -31,6 +31,12 @@ Array2D<float> richardson_lucy_deconvolve(
     const ProgramArgs& args
 );
 
+Array2D<float> wavelet_richardson_lucy_deconvolve(
+    const Array2D<float>& image,
+    const Array2D<float>& kernel,
+    const ProgramArgs& args
+);
+
 Array2D<float> split_bregman_deconvolve(
     const Array2D<float>& image,
     const Array2D<float>& kernel,
