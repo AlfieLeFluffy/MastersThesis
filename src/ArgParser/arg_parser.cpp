@@ -237,8 +237,8 @@ ProgramArgs parse_arguments(int argc, char** argv)
 *
 */
 void print_arguments(ProgramArgs args){
-    std::cout << "--------------DeconKit-Start--------------" << endl;
-    std::cout << "Action:\t\t\t";
+    std::cout << "--------------------DeconKit--------------------------" << endl;
+    std::cout << "Action:\t\t\t\t";
     switch (args.action) {
         case ActionType::pass:
             std::cout << "pass";
@@ -253,7 +253,7 @@ void print_arguments(ProgramArgs args){
     std::cout << '\n';
     
     if (args.action == ActionType::deconv){
-        std::cout << "Deconvolution method:\t";
+        std::cout << "Deconvolution method:\t\t";
         switch (args.decon_type) {
             case DeconvolutionType::wiener:
                 std::cout << "Wiener";
@@ -295,11 +295,11 @@ void print_arguments(ProgramArgs args){
         }
     }
 
-    std::cout << "--------------------" << endl;
-    std::cout << "Input file:\t" << args.input_filename << "\n";
-    std::cout << "Kernel file:\t" << args.kernel_filename << "\n";
+    std::cout << "------------------------------------------------------" << endl;
+    std::cout << "Input file:\t\t\t" << args.input_filename << "\n";
+    std::cout << "Kernel file:\t\t\t" << args.kernel_filename << "\n";
     if (!args.output_filename.empty())
-        std::cout << "Output file:\t" << args.output_filename << "\n";
+        std::cout << "Output file:\t\t\t" << args.output_filename << "\n";
 
-    std::cout << "--------------------" << endl;
+    std::cout << "------------------------------------------------------" << endl;
 }

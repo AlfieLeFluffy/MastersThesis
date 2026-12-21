@@ -50,13 +50,13 @@ int main(int argc, char** argv )
     const ImageParserError load_result = ImageParserIO::load_image(args.input_filename, &img);
     if (ImageParserUtil::check_image_parser_error(load_result, args.input_filename)) 
         return EXIT_FAILURE;
-    img.print("Input image size:\t", args.verbose);
+    img.print("Input image size:\t\t", args.verbose);
     
     Array2D<float> kernel;
     const HdfParserError kernel_result = HDFParserKernel::load_kernel(args.kernel_filename, &kernel);
     if (HDFParserUtil::checkHDFParserError(kernel_result, args.kernel_filename))
         return EXIT_FAILURE;
-    kernel.print("Kernel size:\t\t", args.verbose);
+    kernel.print("Kernel size:\t\t\t", args.verbose);
 
     stats.image_parsing_elapse = program_timer.stop("image_parsing");
     program_timer.start("image_conversion");

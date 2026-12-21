@@ -11,6 +11,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <iostream>
 #include <limits>
@@ -21,10 +22,11 @@
 #include <iomanip>
 #include <cmath>
 #include <cstdint>
+#include <sstream>
 
 
-#define STATS_HEADER                    "--------- Program Stats ---------"
-#define STATS_FOOTER                    "---------------------------------"
+#define STATS_HEADER                    "--------------------Program Stats---------------------"
+#define STATS_FOOTER                    "------------------------------------------------------"
 #define STATS_ARGUMENT_PARSING_ELAPSED  "Argument parsing time elapsed:"
 #define STATS_IMAGE_PARSING_ELAPSED     "Image parsing time elapsed:"
 #define STATS_IMAGE_CONVERSION_ELAPSED  "Image conversion time elapsed:"
@@ -33,7 +35,7 @@
 #define STATS_PROGRAM_ELAPSED           "Program time elapsed:"
 #define STATS_TIME_VALUE                "ms"
 #define STATS_OFFSET_TXT                32
-#define STATS_OFFSET_NUM                7
+#define STATS_PRECISION                 3
 #define STATS_OFFSET_TXT_CMD            setw(STATS_OFFSET_TXT) << left
 #define STATS_OFFSET_NUM_CMD            setw(STATS_OFFSET_NUM)
 
@@ -460,13 +462,45 @@ struct ProgramStats{
     T output_elapse = 0.0f;
 
     void print() noexcept {
+        const array<const char*, 6> labels{
+            STATS_ARGUMENT_PARSING_ELAPSED,
+            STATS_IMAGE_PARSING_ELAPSED,
+            STATS_IMAGE_CONVERSION_ELAPSED,
+            STATS_ACTION_ELAPSED,
+            STATS_OUTPUT_ELAPSED,
+            STATS_PROGRAM_ELAPSED
+        };
+
+        const array<T, 6> values{
+            argument_parsing_elapse,
+            image_parsing_elapse,
+            image_conversion_elapse,
+            action_elapse,
+            output_elapse,
+            program_elapse
+        };
+
+        array<string, 6> formatted_values;
+        size_t integer_width = 0;
+        for (size_t index = 0; index < values.size(); ++index) {
+            ostringstream formatted;
+            formatted << fixed << setprecision(STATS_PRECISION) << values[index];
+            formatted_values[index] = formatted.str();
+            const size_t decimal = formatted_values[index].find('.');
+            const size_t integer_part_width =
+                decimal == string::npos ? formatted_values[index].size() : decimal;
+            integer_width = max(integer_width, integer_part_width);
+        }
+
         cout << STATS_HEADER << endl;
-        cout << STATS_OFFSET_TXT_CMD << STATS_ARGUMENT_PARSING_ELAPSED  << STATS_OFFSET_NUM_CMD << argument_parsing_elapse  << STATS_TIME_VALUE << endl;
-        cout << STATS_OFFSET_TXT_CMD << STATS_IMAGE_PARSING_ELAPSED     << STATS_OFFSET_NUM_CMD << image_parsing_elapse     << STATS_TIME_VALUE << endl;
-        cout << STATS_OFFSET_TXT_CMD << STATS_IMAGE_CONVERSION_ELAPSED  << STATS_OFFSET_NUM_CMD << image_conversion_elapse  << STATS_TIME_VALUE << endl;
-        cout << STATS_OFFSET_TXT_CMD << STATS_ACTION_ELAPSED            << STATS_OFFSET_NUM_CMD << action_elapse            << STATS_TIME_VALUE << endl;
-        cout << STATS_OFFSET_TXT_CMD << STATS_OUTPUT_ELAPSED            << STATS_OFFSET_NUM_CMD << output_elapse            << STATS_TIME_VALUE << endl;
-        cout << STATS_OFFSET_TXT_CMD << STATS_PROGRAM_ELAPSED           << STATS_OFFSET_NUM_CMD << program_elapse           << STATS_TIME_VALUE << endl;
+        for (size_t index = 0; index < values.size(); ++index) {
+            const size_t decimal = formatted_values[index].find('.');
+            const size_t integer_part_width =
+                decimal == string::npos ? formatted_values[index].size() : decimal;
+            cout << STATS_OFFSET_TXT_CMD << labels[index]
+                 << string(integer_width - integer_part_width, ' ')
+                 << formatted_values[index] << " " << STATS_TIME_VALUE << endl;
+        }
     }
 };
 
