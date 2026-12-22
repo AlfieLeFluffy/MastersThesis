@@ -1,7 +1,16 @@
-add_library(Common STATIC common.cpp dft.cpp wt.cpp)
+set(DFT_BACKEND_SOURCE dft_default.cpp)
+if(ACCEL_BACKEND STREQUAL "openmp")
+    set(DFT_BACKEND_SOURCE dft_openmp.cpp)
+elseif(ACCEL_BACKEND STREQUAL "openacc")
+    set(DFT_BACKEND_SOURCE dft_openacc.cpp)
+endif()
+
+add_library(Common STATIC common.cpp dft.cpp ${DFT_BACKEND_SOURCE} wt.cpp)
 target_include_directories(Common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
 if(ACCEL_BACKEND STREQUAL "openmp")
     find_package(OpenMP REQUIRED COMPONENTS CXX)
     target_link_libraries(Common PRIVATE OpenMP::OpenMP_CXX)
+elseif(ACCEL_BACKEND STREQUAL "openacc")
+    target_link_libraries(Common PRIVATE OpenACC::OpenACC_CXX)
 endif()
