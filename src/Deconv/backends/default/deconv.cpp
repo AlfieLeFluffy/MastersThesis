@@ -10,6 +10,7 @@
 
 #include "Deconv/backends/openmp/deconv_linear.hpp"
 #include "Deconv/backends/openmp/deconv_rl.hpp"
+#include "Deconv/backends/openmp/deconv_sb.hpp"
 #include "Deconv/backends/openmp/deconv_wrl.hpp"
 
 Array2D<float> wiener_deconvolve(
@@ -45,11 +46,12 @@ Array2D<float> wavelet_richardson_lucy_deconvolve(
 }
 
 Array2D<float> split_bregman_deconvolve(
-    const Array2D<float>&,
-    const Array2D<float>&,
-    const ProgramArgs&)
+    const Array2D<float>& image,
+    const Array2D<float>& kernel,
+    const ProgramArgs& args)
 {
-    throw NotImplemented("Split-Bregman deconvolution");
+    return DeconvSplitBregman::split_bregman_deconvolve(
+        image, kernel, args);
 }
 
 Array2D<float> stochastic_deconvolve(

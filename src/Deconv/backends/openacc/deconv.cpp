@@ -50,7 +50,7 @@ Array2D<float> split_bregman_deconvolve(
     const Array2D<float>&,
     const ProgramArgs&)
 {
-    throw NotImplemented("Split-Bregman deconvolution");
+    throw NotImplemented("OpenACC Split-Bregman deconvolution");
 }
 
 Array2D<float> stochastic_deconvolve(
@@ -58,6 +58,6 @@ Array2D<float> stochastic_deconvolve(
     const Array2D<float>&,
     const ProgramArgs&)
 {
-    throw NotImplemented("Stochastic deconvolution");
+    throw NotImplemented("OpenACC Stochastic deconvolution");
 }
 

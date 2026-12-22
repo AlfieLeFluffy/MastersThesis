@@ -28,6 +28,9 @@
 #define ARG_RL_ITERATIONS "rl-i"
 #define ARG_WAVELET_THRESHOLD "wrl-t"
 #define ARG_WAVELET_LEVEL "wrl-l"
+#define ARG_SPLIT_BREGMAN_LAMBDA "sb-lambda"
+#define ARG_SPLIT_BREGMAN_MU "sb-mu"
+#define ARG_SPLIT_BREGMAN_ITERATIONS "sb-i"
 
 #define VM_ACTION "action"
 #define VM_VERBOSE "verbose"
@@ -42,6 +45,9 @@
 #define VM_RL_ITERATIONS "rl-i"
 #define VM_WAVELET_THRESHOLD "wrl-t"
 #define VM_WAVELET_LEVEL "wrl-l"
+#define VM_SPLIT_BREGMAN_LAMBDA "sb-lambda"
+#define VM_SPLIT_BREGMAN_MU "sb-mu"
+#define VM_SPLIT_BREGMAN_ITERATIONS "sb-i"
 
 void validate(boost::any& value,
               const std::vector<std::string>& values,

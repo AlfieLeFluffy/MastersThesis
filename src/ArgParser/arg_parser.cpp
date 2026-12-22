@@ -185,12 +185,30 @@ ProgramArgs parse_arguments(int argc, char** argv)
         )
     ;
 
+    po::options_description split_bregman_options(
+        "Split-Bregman parameters");
+    split_bregman_options.add_options()
+        (ARG_SPLIT_BREGMAN_LAMBDA,
+            po::value<double>()->default_value(0.01),
+            "isotropic TV regularization weight (must be non-negative)"
+        )
+        (ARG_SPLIT_BREGMAN_MU,
+            po::value<double>()->default_value(1.0),
+            "Bregman penalty parameter (must be positive)"
+        )
+        (ARG_SPLIT_BREGMAN_ITERATIONS,
+            po::value<long long>()->default_value(25),
+            "Split-Bregman iteration count (must be positive)"
+        )
+    ;
+
     desc.add(general_options)
         .add(deconvolution_method_options)
         .add(wiener_options)
         .add(tikhonov_options)
         .add(richardson_lucy_options)
         .add(wavelet_options)
+        .add(split_bregman_options)
 
     po::positional_options_description positional;
     positional.add(VM_ACTION, 1);
@@ -239,6 +257,19 @@ ProgramArgs parse_arguments(int argc, char** argv)
     args.richardson_lucy_iterations = static_cast<size_t>(rl_iterations);
     args.wavelet_threshold = vm[VM_WAVELET_THRESHOLD].as<double>();
     args.wavelet_levels = vm[VM_WAVELET_LEVEL].as<int>();
+    args.split_bregman_lambda =
+        vm[VM_SPLIT_BREGMAN_LAMBDA].as<double>();
+    args.split_bregman_mu = vm[VM_SPLIT_BREGMAN_MU].as<double>();
+    const long long split_bregman_iterations =
+        vm[VM_SPLIT_BREGMAN_ITERATIONS].as<long long>();
+    if (split_bregman_iterations <= 0)
+        throw std::invalid_argument("--sb-iterations must be positive");
+    if (static_cast<uintmax_t>(split_bregman_iterations) >
+        numeric_limits<size_t>::max()) {
+        throw std::invalid_argument("--sb-iterations is too large");
+    }
+    args.split_bregman_iterations =
+        static_cast<size_t>(split_bregman_iterations);
 
     if (vm.count(VM_OUTPUT_FILENAME))
         args.output_filename = vm[VM_OUTPUT_FILENAME].as<string>();
@@ -321,6 +352,13 @@ void print_arguments(ProgramArgs args){
                  << args.richardson_lucy_iterations << '\n';
             std::cout << "Wavelet threshold:\t\t" << args.wavelet_threshold << '\n';
             std::cout << "Wavelet levels:\t\t\t" << args.wavelet_levels << '\n';
+        } else if (args.decon_type == DeconvolutionType::split_bregman) {
+            std::cout << "Split-Bregman TV weight:\t"
+                      << args.split_bregman_lambda << '\n';
+            std::cout << "Split-Bregman penalty:\t\t"
+                      << args.split_bregman_mu << '\n';
+            std::cout << "Split-Bregman iterations:\t"
+                      << args.split_bregman_iterations << '\n';
         }
     }
 

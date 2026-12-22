@@ -526,6 +526,9 @@ struct ProgramArgs{
     size_t richardson_lucy_iterations = 50;
     double wavelet_threshold = 0.01;
     int wavelet_levels = 3;
+    double split_bregman_lambda = 0.01;
+    double split_bregman_mu = 1.0;
+    size_t split_bregman_iterations = 25;
 
     void validate() const
     {
@@ -553,5 +556,22 @@ struct ProgramArgs{
 
         if (wavelet_levels <= 0)
             throw std::invalid_argument("--wrl-l must be positive");
+
+        if (!isfinite(split_bregman_lambda) || split_bregman_lambda < 0.0)
+            throw std::invalid_argument(
+                "--sb-lambda must be finite and non-negative");
+
+        if (!isfinite(split_bregman_mu) || split_bregman_mu <= 0.0)
+            throw std::invalid_argument(
+                "--sb-mu must be finite and positive");
+
+        if (!isfinite(split_bregman_lambda / split_bregman_mu))
+            throw std::invalid_argument(
+                "--sb-lambda divided by --sb-mu must be finite");
+
+        if (split_bregman_iterations == 0)
+            throw std::invalid_argument(
+                "--sb-iterations must be positive");
+
     }
 };
