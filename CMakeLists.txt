@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.24)
+cmake_minimum_required(VERSION 3.18)
 
 # Basic project setup
 project(DeconKit LANGUAGES C CXX)
@@ -10,6 +10,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
 endif()
 
+message("CMAKE_C_COMPILER_ID: ${CMAKE_C_COMPILER_ID}")
 message("CMAKE_CXX_COMPILER_ID: ${CMAKE_CXX_COMPILER_ID}")
 
 if(NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|NVHPC")
@@ -23,14 +24,20 @@ set_property(CACHE ACCEL_BACKEND PROPERTY STRINGS default none openmp openacc cu
 if(NOT ACCEL_BACKEND MATCHES "^(default|none|openmp|openacc|cuda)$")
   message(FATAL_ERROR
     "Invalid ACCEL_BACKEND '${ACCEL_BACKEND}'. "
-    "Choose default, none, openmp, openacc, or cuda.")
+    "Choose default, none, openmp, openacc, or cuda."
+    )
 endif()
 
 if(ACCEL_BACKEND STREQUAL "openmp")
     message("Setting OpenMP as the acceleration.")
     add_compile_definitions(OPENMP)
-    add_compile_options(-fopenmp)
-    add_link_options(-fopenmp)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        add_compile_options(-fopenmp)
+        add_link_options(-fopenmp)
+    elseif(CMAKE_CXX_COMPILER_ID STREQUAL "NVHPC")
+        add_compile_options(-mp)
+        add_link_options(-mp)
+    endif()
     if(ACCEL_DEBUG MATCHES "^(simple|full)")
         if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
             add_compile_options(-fopt-info-omp-vec-loop-optimized)
@@ -40,8 +47,14 @@ if(ACCEL_BACKEND STREQUAL "openmp")
     endif()
 elseif(ACCEL_BACKEND STREQUAL "openacc")
     message("Setting OpenACC as the acceleration.")
-    add_compile_options(-fopenacc -foffload=default)
-    add_link_options(-fopenacc -foffload=default)
+    if(NOT CMAKE_C_COMPILER_ID STREQUAL "NVHPC"
+       OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "NVHPC")
+        message(FATAL_ERROR
+            "ACCEL_BACKEND=openacc requires NVHPC (nvc/nvc++). "
+            "Source load_modules.sh openacc and configure in a new build directory."
+        )
+    endif()
+    find_package(OpenACC REQUIRED COMPONENTS CXX)
 elseif(ACCEL_BACKEND STREQUAL "cuda")
   include(CheckLanguage)
   check_language(CUDA)

@@ -62,7 +62,7 @@ Some additional options are:
 
 ## Compilation
 
-The compilation requires C++ 17 gcc and Cmake 3.24+ with some system prerequisites listed bellow. Example build commands are:
+The compilation requires a C++ 17 compiler (GCC or NVIDIA HPC SDK), CMake 3.24+, and the system prerequisites listed below. Example build commands are:
 
 ```bash 
 cmake -S . -B build
@@ -79,9 +79,26 @@ There are several computation acceleration backends to choose from, which are:
 The cmake option `-DACCEL_BACKEND=default|openmp|openacc|cuda` swithes between backends and the defualt computation acceleration backend is OPENMP (for compatibility purpose so the program can run on non-gpu or limited gpu systems out of the box). Each acceleration backend build can also be seperated into its own subfolder allowing for multiple builds to be available at once.
 
 ```bash
-cmake -S . -B build-openmp -DACCEL_BACKEND=openmp
+cmake -S . -B build-openmp -DACCEL_BACKEND=openmp \
+  -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
 cmake --build build-openmp -j8
 ```
+
+```bash
+cmake -S . -B build-openacc -DACCEL_BACKEND=openacc \
+  -DCMAKE_C_COMPILER=nvc -DCMAKE_CXX_COMPILER=nvc++
+cmake --build build-openacc -j8
+```
+
+For compilation on computing clusters with module handling, the proper modules need to be loaded before compilation. This can be done by:
+
+```bash
+source ./load_modules.sh openmp
+source ./load_modules.sh openacc
+source ./load_modules.sh
+```
+
+The modules for a new unknown cluster need to be setup within the `./load_modules.sh`. Currently due to compatibility issues on `sc-gpu` the OPENACC version is compiled using `nvc` and `nvc++`, while other versions are using `gcc`.
 
 Keep in mind that if you compile the program for OPENACC or CUDA on a system without access to a GPU or in the case of CUDA without the CUDA Toolkit then the build won't function and will crash upon startup.
 
