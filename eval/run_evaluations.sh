@@ -6,7 +6,7 @@ repo_dir="$(cd -- "${script_dir}/.." && pwd)"
 source "${script_dir}/venv.sh"
 
 usage() {
-    echo "Usage: $0 IMAGE_FILE KERNEL_DIRECTORY DECONKIT_EXECUTABLE OUTPUT_FILE [WIENER_K]" >&2
+    echo "Usage: $0 IMAGE_FILE KERNEL_DIRECTORY DECONKIT_EXECUTABLE OUTPUT_FILE DECONVOLUTION_TYPE" >&2
 }
 
 if [[ "$#" -lt 4 || "$#" -gt 5 ]]; then
@@ -18,7 +18,7 @@ image_filename="$1"
 kernel_directory="$2"
 deconkit_filename="$3"
 output_filename="$4"
-wiener_k="${5:-0.01}"
+deconvolution_type="$5"
 
 image_filepath="$(realpath -- "$image_filename")"
 kernel_directorypath="$(realpath -- "$kernel_directory")"
@@ -92,14 +92,12 @@ for index in "${!kernels[@]}"; do
         --kernel "$kernel_path" \
         --output "$deconvolved_filepath" \
         --action deconv \
-        --deconvolution tikhonov \
+        --deconvolution "$deconvolution_type" \
         -v >> "$output_filepath"
     echo "" >> "$output_filepath"
-    python3 "${script_dir}/compare.py" "$reference_filepath" "$blurred_filepath"
-    echo -e "---"
     python3 "${script_dir}/compare.py" "$reference_filepath" "$deconvolved_filepath"
     echo -e ""
 done
 
 elapsed_seconds=$((SECONDS - start_time))
-printf "Evaluation time: %d seconds\n" "$elapsed_seconds" | tee -a "$output_filepath"
+echo "Evaluation time: %d seconds\n" "$elapsed_seconds" | tee -a "$output_filepath"
