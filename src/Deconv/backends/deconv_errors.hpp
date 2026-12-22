@@ -35,6 +35,26 @@ inline void check_rl_error(int& error){
     if (error & 16)
         throw overflow_error("Richardson-Lucy back-projection is not finite");
 }
+
+inline void check_wrl_error(int& error){
+    if (error & 1)
+        throw overflow_error("Wavelet Richardson-Lucy sensitivity is not finite");
+    if (error & 2)
+        throw overflow_error("Wavelet Richardson-Lucy forward projection is not finite");
+    if (error & 4)
+        throw domain_error("Wavelet Richardson-Lucy kernel cannot explain a positive image pixel");
+    if (error & 8)
+        throw overflow_error("Wavelet Richardson-Lucy ratio exceeds the supported range");
+    if (error & 16)
+        throw overflow_error("Wavelet Richardson-Lucy estimate exceeds the supported range");
+    if (error & 32)
+        throw overflow_error("Wavelet Richardson-Lucy estimate is not finite");
+    if (error & 64)
+        throw overflow_error("wavelet detail threshold is too large");
+    if (error & 128)
+        throw overflow_error("Wavelet Richardson-Lucy initial estimate exceeds the supported range");
+}
+
     if (error & 2)
         throw std::domain_error("Richardson-Lucy kernel cannot explain a positive image pixel");
     if (error & 4)

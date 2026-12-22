@@ -58,6 +58,93 @@ public:
 };
 
 /*
+*   Common number exception testing.
+*/
+
+template<typename T>
+inline bool is_finite(T value){
+    return isfinite(value);
+}
+
+template<typename T, typename U>
+inline bool is_finite(T value_x, U value_y){
+    return isfinite(value_x) 
+        && isfinite(value_y);
+}
+
+template<typename T>
+inline bool is_finite_positive(T value){
+    return isfinite(value) 
+        && value >= 0.0f;
+}
+
+template<typename T>
+inline bool is_finite_positive(T value_x, T value_y){
+    return isfinite(value_x) 
+        && value_x >= 0.0f 
+        && isfinite(value_y) 
+        && value_y >= 0.0f;
+}
+
+template<typename T, typename U>
+inline bool is_finite_positive(T value_x, U value_y){
+    return isfinite(value_x) 
+        && value_x >= 0.0f 
+        && isfinite(value_y) 
+        && value_y >= 0.0f;
+}
+
+template<typename T>
+inline bool is_finite_abs(T value){
+    return isfinite(value) 
+        && abs(value) <= numeric_limits<T>::max();
+}
+
+template<typename T, typename U>
+inline bool is_finite_abs(T value_x, U value_y){
+    return isfinite(value_x) 
+        && isfinite(value_y) 
+        && abs(value_x) <= numeric_limits<T>::max() 
+        && abs(value_y) <= numeric_limits<U>::max();
+}
+
+template<typename T>
+inline bool is_finite_abs(T value_x, T value_y, T value_z){
+    return isfinite(value_x) 
+        && isfinite(value_y) 
+        && isfinite(value_z) 
+        && abs(value_x) <= numeric_limits<T>::max() 
+        && abs(value_y) <= numeric_limits<T>::max() 
+        && abs(value_z) <= numeric_limits<T>::max();
+}
+
+template<typename T>
+inline bool is_finite_abs(T value_x, T value_y, T value_z, T value_w){
+    return isfinite(value_x) 
+        && isfinite(value_y) 
+        && isfinite(value_z) 
+        && isfinite(value_w) 
+        && abs(value_x) <= numeric_limits<T>::max() 
+        && abs(value_y) <= numeric_limits<T>::max() 
+        && abs(value_z) <= numeric_limits<T>::max() 
+        && abs(value_w) <= numeric_limits<T>::max();
+}
+
+template<typename T>
+inline bool is_finite(complex<T> value){
+    return isfinite(value.real()) 
+        && isfinite(value.imag());
+}
+
+template<typename T>
+inline bool is_finite_abs(complex<T> value){
+    return isfinite(value.real()) 
+        && isfinite(value.imag())
+        && abs(value.real()) <= numeric_limits<T>::max()
+        && abs(value.imag()) <= numeric_limits<T>::max();
+}
+
+/*
 *   Basic not implemented exception.
 */
 class NotImplemented : public logic_error

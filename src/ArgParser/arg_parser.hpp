@@ -23,9 +23,11 @@
 #define ARG_KERNEL_FILENAME "kernel,k"
 #define ARG_DECONVOLUTION_METHOD "deconvolution,d"
 #define ARG_WIENER_K "wiener-k"
-#define ARG_TIKHONOV_LAMBDA "tikhonov-lambda"
-#define ARG_TIKHONOV_ORDER "tikhonov-order"
-#define ARG_RL_ITERATIONS "rl-iterations"
+#define ARG_TIKHONOV_LAMBDA "tik-lambda"
+#define ARG_TIKHONOV_ORDER "tik-order"
+#define ARG_RL_ITERATIONS "rl-i"
+#define ARG_WAVELET_THRESHOLD "wrl-t"
+#define ARG_WAVELET_LEVEL "wrl-l"
 
 #define VM_ACTION "action"
 #define VM_VERBOSE "verbose"
@@ -35,9 +37,11 @@
 #define VM_KERNEL_FILENAME "kernel"
 #define VM_DECONVOLUTION_METHOD "deconvolution"
 #define VM_WIENER_K "wiener-k"
-#define VM_TIKHONOV_LAMBDA "tikhonov-lambda"
-#define VM_TIKHONOV_ORDER "tikhonov-order"
-#define VM_RL_ITERATIONS "rl-iterations"
+#define VM_TIKHONOV_LAMBDA "tik-lambda"
+#define VM_TIKHONOV_ORDER "tik-order"
+#define VM_RL_ITERATIONS "rl-i"
+#define VM_WAVELET_THRESHOLD "wrl-t"
+#define VM_WAVELET_LEVEL "wrl-l"
 
 void validate(boost::any& value,
               const std::vector<std::string>& values,

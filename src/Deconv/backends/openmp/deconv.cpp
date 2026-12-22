@@ -10,6 +10,7 @@
 
 #include "Deconv/backends/openmp/deconv_linear.hpp"
 #include "Deconv/backends/openmp/deconv_rl.hpp"
+#include "Deconv/backends/openmp/deconv_wrl.hpp"
 
 Array2D<float> wiener_deconvolve(
     const Array2D<float>& image,
@@ -33,6 +34,14 @@ Array2D<float> richardson_lucy_deconvolve(
     const ProgramArgs& args)
 {
     return DeconvRL::richardson_lucy_deconvolve(image, kernel, args);
+}
+
+Array2D<float> wavelet_richardson_lucy_deconvolve(
+    const Array2D<float>& image,
+    const Array2D<float>& kernel,
+    const ProgramArgs& args)
+{
+    return DeconvWRL::wavelet_richardson_lucy_deconvolve(image, kernel, args);
 }
 
 Array2D<float> split_bregman_deconvolve(

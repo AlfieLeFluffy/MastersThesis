@@ -11,6 +11,7 @@ The main deconvolution methods implemented are:
 - Wiener (inverse linear, simple regularization)
 - Tikhonov (inverse linear, more complex regularization options)
 - Richardson-Lucy (iterative, simple regularization)
+- Wavelet Richardson-Lucy (iterative, wavelet transform regulazation)
 All methods have customisable variables that can be adjusted as program arguments through the command line. To list all available variables you can use:
 
 ```bash

@@ -69,6 +69,10 @@ void validate(boost::any& value,
         value = DeconvolutionType::tikhonov;
     } else if (type == "richardson-lucy" || type == "richardson_lucy" || type == "rl") {
         value = DeconvolutionType::richardson_lucy;
+    } else if (type == "wavelet-richardson-lucy" ||
+               type == "wavelet_richardson_lucy" || type == "wavelet-rl" ||
+               type == "wrl") {
+        value = DeconvolutionType::wavelet_richardson_lucy;
     } else if (type == "split-bregman" || type == "split_bregman" || type == "bregman") {
         value = DeconvolutionType::split_bregman;
     } else if (type == "stochastic") {
@@ -134,7 +138,8 @@ ProgramArgs parse_arguments(int argc, char** argv)
         (ARG_DECONVOLUTION_METHOD,
             po::value<DeconvolutionType>()->default_value(DeconvolutionType::wiener, "wiener"),
             "deconvolution method: "
-            "wiener, tikhonov, richardson-lucy, split-bregman, or stochastic"
+            "wiener, tikhonov, richardson-lucy, wavelet-richardson-lucy, "
+            "split-bregman, or stochastic"
         )
     ;
 
@@ -167,11 +172,25 @@ ProgramArgs parse_arguments(int argc, char** argv)
         )
     ;
 
+    po::options_description wavelet_options("Wavelet Richardson-Lucy parameters");
+    wavelet_options.add_options()
+        (ARG_WAVELET_THRESHOLD,
+            po::value<double>()->default_value(0.01),
+            "base soft-threshold for horizontal/vertical coefficients; "
+            "diagonal threshold is scaled by sqrt(2)"
+        )
+        (ARG_WAVELET_LEVEL,
+            po::value<int>()->default_value(3),
+            "number of wavelet levels (must be positive)"
+        )
+    ;
+
     desc.add(general_options)
         .add(deconvolution_method_options)
         .add(wiener_options)
         .add(tikhonov_options)
-        .add(richardson_lucy_options);
+        .add(richardson_lucy_options)
+        .add(wavelet_options)
 
     po::positional_options_description positional;
     positional.add(VM_ACTION, 1);
@@ -218,6 +237,8 @@ ProgramArgs parse_arguments(int argc, char** argv)
     if (static_cast<uintmax_t>(rl_iterations) > numeric_limits<size_t>::max())
         throw std::invalid_argument("--rl-iterations is too large");
     args.richardson_lucy_iterations = static_cast<size_t>(rl_iterations);
+    args.wavelet_threshold = vm[VM_WAVELET_THRESHOLD].as<double>();
+    args.wavelet_levels = vm[VM_WAVELET_LEVEL].as<int>();
 
     if (vm.count(VM_OUTPUT_FILENAME))
         args.output_filename = vm[VM_OUTPUT_FILENAME].as<string>();
@@ -264,6 +285,9 @@ void print_arguments(ProgramArgs args){
             case DeconvolutionType::richardson_lucy:
                 std::cout << "Richardson-Lucy";
                 break;
+            case DeconvolutionType::wavelet_richardson_lucy:
+                std::cout << "Wavelet Richardson-Lucy";
+                break;
             case DeconvolutionType::split_bregman:
                 std::cout << "Split-Bregman";
                 break;
@@ -273,9 +297,9 @@ void print_arguments(ProgramArgs args){
         }
         std::cout << '\n';
         if (args.decon_type == DeconvolutionType::wiener)
-            std::cout << "Wiener K:\t\t" << args.wiener_k << '\n';
+            std::cout << "Wiener K:\t\t\t" << args.wiener_k << '\n';
         else if (args.decon_type == DeconvolutionType::tikhonov) {
-            std::cout << "Tikhonov lambda:\t" << args.tikhonov_lambda << '\n';
+            std::cout << "Tikhonov lambda:\t\t" << args.tikhonov_lambda << '\n';
             std::cout << "Tikhonov order:\t\t";
             switch (args.tikhonov_order) {
                 case TikhonovRegularizationOrder::identity:
@@ -292,6 +316,11 @@ void print_arguments(ProgramArgs args){
         } else if (args.decon_type == DeconvolutionType::richardson_lucy) {
             std::cout << "Richardson-Lucy iterations:\t"
                  << args.richardson_lucy_iterations << '\n';
+        } else if (args.decon_type == DeconvolutionType::wavelet_richardson_lucy) {
+            std::cout << "Richardson-Lucy iterations:\t"
+                 << args.richardson_lucy_iterations << '\n';
+            std::cout << "Wavelet threshold:\t\t" << args.wavelet_threshold << '\n';
+            std::cout << "Wavelet levels:\t\t\t" << args.wavelet_levels << '\n';
         }
     }
 

@@ -37,7 +37,6 @@
 #define STATS_OFFSET_TXT                32
 #define STATS_PRECISION                 3
 #define STATS_OFFSET_TXT_CMD            setw(STATS_OFFSET_TXT) << left
-#define STATS_OFFSET_NUM_CMD            setw(STATS_OFFSET_NUM)
 
 #define TILE_SIZE 32
 
@@ -59,6 +58,7 @@ enum class DeconvolutionType {
     wiener,
     tikhonov,
     richardson_lucy,
+    wavelet_richardson_lucy,
     split_bregman,
     stochastic,
     bregman = split_bregman
@@ -298,7 +298,7 @@ struct Array2D {
         const auto loop_count = checked_loop_count(values.size());
         T total{};
 
-    #ifdef OPENMP
+        #ifdef OPENMP
         if constexpr (std::is_arithmetic_v<T>) {
             #pragma omp parallel for reduction(+:total) schedule(static) if(loop_count >= 4096)
             for (std::ptrdiff_t index = 0; index < loop_count; ++index)
@@ -307,10 +307,10 @@ struct Array2D {
             for (std::ptrdiff_t index = 0; index < loop_count; ++index)
                 total += values[static_cast<size_t>(index)];
         }
-    #else
+        #else
         for (std::ptrdiff_t index = 0; index < loop_count; ++index)
             total += values[static_cast<size_t>(index)];
-    #endif
+        #endif
 
         return total;
     }
@@ -524,6 +524,8 @@ struct ProgramArgs{
     TikhonovRegularizationOrder tikhonov_order =
         TikhonovRegularizationOrder::first_derivative;
     size_t richardson_lucy_iterations = 50;
+    double wavelet_threshold = 0.01;
+    int wavelet_levels = 3;
 
     void validate() const
     {
@@ -546,5 +548,10 @@ struct ProgramArgs{
         if (static_cast<uint>(richardson_lucy_iterations) > numeric_limits<size_t>::max())
             throw std::invalid_argument("--rl-iterations is too large");
 
+        if (!isfinite(wavelet_threshold) || wavelet_threshold < 0.0)
+            throw std::invalid_argument("--wrl-t must be finite and non-negative");
+
+        if (wavelet_levels <= 0)
+            throw std::invalid_argument("--wrl-l must be positive");
     }
 };

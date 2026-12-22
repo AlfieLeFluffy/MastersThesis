@@ -24,6 +24,8 @@ Array2D<float> deconvolve(const Array2D<float>& image,
             return tikhonov_deconvolve(image, kernel, args);
         case DeconvolutionType::richardson_lucy:
             return richardson_lucy_deconvolve(image, kernel, args);
+        case DeconvolutionType::wavelet_richardson_lucy:
+            return wavelet_richardson_lucy_deconvolve(image, kernel, args);
         case DeconvolutionType::split_bregman:
             return split_bregman_deconvolve(image, kernel, args);
         case DeconvolutionType::stochastic:
