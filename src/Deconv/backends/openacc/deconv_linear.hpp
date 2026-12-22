@@ -52,7 +52,7 @@ namespace DeconvLinear
         const size_t center_x = kernel.width / 2;
         const size_t center_y = kernel.height / 2;
         Array2D<float> centered_kernel = Array2D<float>::zeros(width, height);
-        #pragma acc parallel loop if(kernel.values.size() >= 4096 && kernel.width <= width && kernel.height <= height)
+        #pragma omp parallel for schedule(static) if(kernel.values.size() >= 4096 && kernel.width <= width && kernel.height <= height)
         for (ptrdiff_t y = 0; y < static_cast<ptrdiff_t>(kernel.height); ++y) {
             for (ptrdiff_t x = 0; x < static_cast<ptrdiff_t>(kernel.width); ++x) {
                 const size_t shifted_x = shift_kernel_coordinate(static_cast<size_t>(x), center_x, width);
@@ -79,7 +79,7 @@ namespace DeconvLinear
         Array2D<ComplexDouble> conjugated_kernel_spectrum = Array2D<ComplexDouble>::zeros(image.width, image.height);
         Array2D<double> response_norms = Array2D<double>::zeros(image.width, image.height);
         
-        #pragma acc parallel loop if(spectrum_size >= 4096)
+        #pragma omp parallel for schedule(static) if(spectrum_size >= 4096)
         for (ptrdiff_t offset = 0; offset < spectrum_size; ++offset) {
             const size_t index = static_cast<size_t>(offset);
             const auto response = kernel_spectrum.values[index];
@@ -105,12 +105,12 @@ namespace DeconvLinear
 
         vector<double> derivative_x(width);
         vector<double> derivative_y(height);
-        #pragma acc parallel loop if(width >= 4096)
+        #pragma omp parallel for schedule(static) if(width >= 4096)
         for (size_t x = 0; x < width; ++x) {
             const double sine = sin(pi * static_cast<double>(x) / static_cast<double>(width));
             derivative_x[x] = 4.0 * sine * sine;
         }
-        #pragma acc parallel loop if(height >= 4096)
+        #pragma omp parallel for schedule(static) if(height >= 4096)
         for (size_t y = 0; y < height; ++y) {
             const double sine = sin(pi * static_cast<double>(y) / static_cast<double>(height));
             derivative_y[y] = 4.0 * sine * sine;
@@ -118,7 +118,7 @@ namespace DeconvLinear
 
         const auto loop_count = static_cast<ptrdiff_t>(weights.pixel_count);
         
-        #pragma acc parallel loop if(loop_count >= 4096)
+        #pragma omp parallel for schedule(static) if(loop_count >= 4096)
         for (ptrdiff_t offset = 0; offset < loop_count; ++offset) {
             const size_t index = static_cast<size_t>(offset);
             const double derivative = derivative_x[index % width] + derivative_y[index / width];
@@ -139,7 +139,7 @@ namespace DeconvLinear
 
         int frequency_error = 0;
         
-        #pragma acc parallel loop reduction(|:frequency_error) if(spectrum_size >= 4096)
+        #pragma omp parallel for schedule(static) reduction(|:frequency_error) if(spectrum_size >= 4096)
         for (ptrdiff_t offset = 0; offset < spectrum_size; ++offset) {
             const size_t index = static_cast<size_t>(offset);
             const double denominator = denominators.values[index];
@@ -169,7 +169,7 @@ namespace DeconvLinear
         int output_error = 0;
         const auto output_size = static_cast<ptrdiff_t>(output.values.size());
         
-        #pragma acc parallel loop reduction(|:output_error) if(output_size >= 4096)
+        #pragma omp parallel for schedule(static) reduction(|:output_error) if(output_size >= 4096)
         for (ptrdiff_t offset = 0; offset < output_size; ++offset) {
             const size_t index = static_cast<size_t>(offset);
             const float value = restored.values[index].real();

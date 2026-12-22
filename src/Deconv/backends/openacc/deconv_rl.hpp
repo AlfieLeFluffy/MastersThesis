@@ -30,7 +30,7 @@ namespace DeconvRL
         const size_t image_width = image.width; 
         int sensitivity_error = 0;
 
-        #pragma acc parallel loop reduction(|:sensitivity_error) if(loop_count >= 4096)
+        #pragma omp parallel for schedule(static) reduction(|:sensitivity_error) if(loop_count >= 4096)
         for (ptrdiff_t index = 0; index < loop_count; ++index) 
         {
             const ptrdiff_t x = index % image_width;
@@ -59,7 +59,7 @@ namespace DeconvRL
         const double max_double = std::numeric_limits<float>::max();
         int ratio_error = 0;
         
-        #pragma acc parallel loop reduction(|:ratio_error) if(loop_count >= 4096)
+        #pragma omp parallel for schedule(static) reduction(|:ratio_error) if(loop_count >= 4096)
         for (ptrdiff_t index = 0; index < loop_count; ++index) {
             const ptrdiff_t x = index % image_width;
             const ptrdiff_t y = index / image_width;
@@ -81,7 +81,7 @@ namespace DeconvRL
             }
         }
         check_rl_error(ratio_error);
-
+        
         return ratios;
     }
 
@@ -94,7 +94,7 @@ namespace DeconvRL
         Array2D<double> corrections = Array2D<double>::zeros(ratios.width, ratios.height);
         int correction_error = 0;
         
-        #pragma acc parallel loop reduction(|:correction_error) if(loop_count >= 4096)
+        #pragma omp parallel for schedule(static) reduction(|:correction_error) if(loop_count >= 4096)
         for (ptrdiff_t index = 0; index < loop_count; ++index) {
             const ptrdiff_t x = index % image_width;
             const ptrdiff_t y = index / image_width;
@@ -116,7 +116,7 @@ namespace DeconvRL
         Array2D<float> updated_estimate = Array2D<float>::zeros(estimate.width, estimate.height);
         int update_error = 0;
 
-        #pragma acc parallel loop reduction(|:update_error) if(loop_count >= 4096)
+        #pragma omp parallel for schedule(static) reduction(|:update_error) if(loop_count >= 4096)
         for (ptrdiff_t index = 0; index < loop_count; ++index) {
             const size_t pixel = static_cast<size_t>(index);
             const double norm = sensitivity.values[pixel];
@@ -126,7 +126,7 @@ namespace DeconvRL
             }
             const double updated = (static_cast<double>(estimate.values[pixel]) * corrections.values[pixel]) / norm;
             if (!std::isfinite(updated) || updated < 0.0 || updated > max_float) {
-                update_error = 16;
+                update_error = 1;
                 continue;
             }
             updated_estimate.values[pixel] = static_cast<float>(updated);
@@ -144,19 +144,19 @@ namespace DeconvRL
         image.validate_array("image");
         kernel.validate_array("kernel");
 
-
         const double initial_estimate = image.sum() / static_cast<double>(image.pixel_count);
         const Array2D<float> normalized_kernel = kernel.normalize();
         Array2D<float> estimate = Array2D<float>::ones(image.width, image.height) * initial_estimate;
         Array2D<float> ratios = Array2D<float>::zeros(image.width, image.height);
         Array2D<double> corrections = Array2D<double>::zeros(image.width, image.height);
         Array2D<double> sensitivity = generate_sensitivity(image, normalized_kernel);
+        
+        ratios = generate_ratio(image, estimate, normalized_kernel, ratios);
 
         for (size_t iteration = 0;
              iteration < args.richardson_lucy_iterations;
              ++iteration) 
         {
-            ratios = generate_ratio(image, estimate, normalized_kernel, ratios);
             corrections = generate_correction(ratios, normalized_kernel);
             const auto multiplicative_update = estimate.emul(corrections);
             estimate = update_estimate(estimate, corrections, sensitivity);
