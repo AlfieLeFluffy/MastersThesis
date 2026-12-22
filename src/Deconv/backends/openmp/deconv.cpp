@@ -12,6 +12,7 @@
 #include "Deconv/backends/openmp/deconv_rl.hpp"
 #include "Deconv/backends/openmp/deconv_wrl.hpp"
 #include "Deconv/backends/openmp/deconv_sb.hpp"
+#include "Deconv/backends/openmp/deconv_stoch.hpp"
 
 Array2D<float> wiener_deconvolve(
     const Array2D<float>& image,
@@ -55,9 +56,9 @@ Array2D<float> split_bregman_deconvolve(
 }
 
 Array2D<float> stochastic_deconvolve(
-    const Array2D<float>&,
-    const Array2D<float>&,
-    const ProgramArgs&)
+    const Array2D<float>& image,
+    const Array2D<float>& kernel,
+    const ProgramArgs& args)
 {
-    throw NotImplemented("Stochastic deconvolution");
+    return DeconvStochastic::stochastic_deconvolve(image, kernel, args);
 }

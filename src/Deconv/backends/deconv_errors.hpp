@@ -72,3 +72,11 @@ inline void check_sb_error(int& error){
         throw invalid_argument("Split-Bregman kernel must have positive finite mass");
 }
 
+inline void check_stoch_error(int& error){
+    if (error & 1)
+        throw invalid_argument("Stochastic deconvolution kernel must have positive finite mass");
+    if (error & 2)
+        throw overflow_error("Stochastic deconvolution estimate is not representable");
+    if (error & 4)
+        throw overflow_error("Stochastic deconvolution prediction is not finite");
+}

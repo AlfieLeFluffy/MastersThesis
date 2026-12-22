@@ -70,6 +70,13 @@ enum class TikhonovRegularizationOrder {
     laplacian
 };
 
+enum class StochasticRegularization {
+    none,
+    identity,
+    first_derivative,
+    laplacian
+};
+
 /*
 * Type of convolution return size.
 */
@@ -529,6 +536,12 @@ struct ProgramArgs{
     double split_bregman_lambda = 0.01;
     double split_bregman_mu = 1.0;
     size_t split_bregman_iterations = 25;
+    StochasticRegularization stochastic_regularization =
+        StochasticRegularization::first_derivative;
+    double stochastic_lambda = 0.01;
+    double stochastic_learning_rate = 0.1;
+    size_t stochastic_iterations = 100;
+    size_t stochastic_batch_size = 64;
 
     void validate() const
     {
@@ -572,6 +585,21 @@ struct ProgramArgs{
         if (split_bregman_iterations == 0)
             throw std::invalid_argument(
                 "--sb-iterations must be positive");
+
+        if (!isfinite(stochastic_lambda) || stochastic_lambda < 0.0)
+            throw std::invalid_argument(
+                "--stoch-lambda must be finite and non-negative");
+
+        if (!isfinite(stochastic_learning_rate) ||
+            stochastic_learning_rate <= 0.0)
+            throw std::invalid_argument(
+                "--stoch-step must be finite and positive");
+
+        if (stochastic_iterations == 0)
+            throw std::invalid_argument("--stoch-i must be positive");
+
+        if (stochastic_batch_size == 0)
+            throw std::invalid_argument("--stoch-batch must be positive");
 
     }
 };

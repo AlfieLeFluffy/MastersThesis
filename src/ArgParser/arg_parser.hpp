@@ -31,6 +31,11 @@
 #define ARG_SPLIT_BREGMAN_LAMBDA "sb-lambda"
 #define ARG_SPLIT_BREGMAN_MU "sb-mu"
 #define ARG_SPLIT_BREGMAN_ITERATIONS "sb-i"
+#define ARG_STOCHASTIC_REGULARIZATION "stoch-regularization"
+#define ARG_STOCHASTIC_LAMBDA "stoch-lambda"
+#define ARG_STOCHASTIC_LEARNING_RATE "stoch-step"
+#define ARG_STOCHASTIC_ITERATIONS "stoch-i"
+#define ARG_STOCHASTIC_BATCH_SIZE "stoch-batch"
 
 #define VM_ACTION "action"
 #define VM_VERBOSE "verbose"
@@ -48,6 +53,11 @@
 #define VM_SPLIT_BREGMAN_LAMBDA "sb-lambda"
 #define VM_SPLIT_BREGMAN_MU "sb-mu"
 #define VM_SPLIT_BREGMAN_ITERATIONS "sb-i"
+#define VM_STOCHASTIC_REGULARIZATION "stoch-regularization"
+#define VM_STOCHASTIC_LAMBDA "stoch-lambda"
+#define VM_STOCHASTIC_LEARNING_RATE "stoch-step"
+#define VM_STOCHASTIC_ITERATIONS "stoch-i"
+#define VM_STOCHASTIC_BATCH_SIZE "stoch-batch"
 
 void validate(boost::any& value,
               const std::vector<std::string>& values,
@@ -62,6 +72,11 @@ void validate(boost::any& value,
 void validate(boost::any& value,
               const std::vector<std::string>& values,
               TikhonovRegularizationOrder*,
+              int);
+
+void validate(boost::any& value,
+              const std::vector<std::string>& values,
+              StochasticRegularization*,
               int);
 
 ProgramArgs parse_arguments(int argc, char** argv);

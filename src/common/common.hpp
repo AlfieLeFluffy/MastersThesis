@@ -25,6 +25,11 @@ using ComplexDouble = complex<double>;
 
 constexpr double pi = 3.14159265358979323846;
 
+#define SC_ST static_cast<size_t>
+#define SC_PD static_cast<ptrdiff_t>
+#define SC_FL static_cast<float>
+#define SC_DB static_cast<double>
+
 /*
 *   Class keeping track of chrono timing clocks.
 */

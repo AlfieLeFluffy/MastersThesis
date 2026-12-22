@@ -106,6 +106,31 @@ void validate(boost::any& value,
     }
 }
 
+void validate(boost::any& value,
+              const std::vector<std::string>& values,
+              StochasticRegularization*,
+              int)
+{
+    po::validators::check_first_occurrence(value);
+    string order = po::validators::get_single_string(values);
+    transform(order.begin(), order.end(), order.begin(),
+              [](unsigned char character) {
+                  return static_cast<char>(tolower(character));
+              });
+
+    if (order == "none") {
+        value = StochasticRegularization::none;
+    } else if (order == "identity") {
+        value = StochasticRegularization::identity;
+    } else if (order == "first-derivative" || order == "first_derivative") {
+        value = StochasticRegularization::first_derivative;
+    } else if (order == "laplacian") {
+        value = StochasticRegularization::laplacian;
+    } else {
+        throw po::invalid_option_value(order);
+    }
+}
+
 /*
 *   Parses program arguments through the Boost library Program Options.
 *
@@ -202,6 +227,32 @@ ProgramArgs parse_arguments(int argc, char** argv)
         )
     ;
 
+    po::options_description stochastic_options("Stochastic parameters");
+    stochastic_options.add_options()
+        (ARG_STOCHASTIC_REGULARIZATION,
+            po::value<StochasticRegularization>()->default_value(
+                StochasticRegularization::first_derivative,
+                "first-derivative"),
+            "regularizer: none, identity, first-derivative, or laplacian"
+        )
+        (ARG_STOCHASTIC_LAMBDA,
+            po::value<double>()->default_value(0.01),
+            "regularization weight (must be non-negative)"
+        )
+        (ARG_STOCHASTIC_LEARNING_RATE,
+            po::value<double>()->default_value(0.1),
+            "SGD learning rate (must be positive)"
+        )
+        (ARG_STOCHASTIC_ITERATIONS,
+            po::value<long long>()->default_value(100),
+            "SGD iteration count (must be positive)"
+        )
+        (ARG_STOCHASTIC_BATCH_SIZE,
+            po::value<long long>()->default_value(64),
+            "number of randomly sampled pixels per iteration (must be positive)"
+        )
+    ;
+
     desc.add(general_options)
         .add(deconvolution_method_options)
         .add(wiener_options)
@@ -209,6 +260,7 @@ ProgramArgs parse_arguments(int argc, char** argv)
         .add(richardson_lucy_options)
         .add(wavelet_options)
         .add(split_bregman_options)
+        .add(stochastic_options);
 
     po::positional_options_description positional;
     positional.add(VM_ACTION, 1);
@@ -270,6 +322,30 @@ ProgramArgs parse_arguments(int argc, char** argv)
     }
     args.split_bregman_iterations =
         static_cast<size_t>(split_bregman_iterations);
+    args.stochastic_regularization =
+        vm[VM_STOCHASTIC_REGULARIZATION].as<StochasticRegularization>();
+    args.stochastic_lambda = vm[VM_STOCHASTIC_LAMBDA].as<double>();
+    args.stochastic_learning_rate =
+        vm[VM_STOCHASTIC_LEARNING_RATE].as<double>();
+    const long long stochastic_iterations =
+        vm[VM_STOCHASTIC_ITERATIONS].as<long long>();
+    if (stochastic_iterations <= 0)
+        throw std::invalid_argument("--stoch-i must be positive");
+    if (static_cast<uintmax_t>(stochastic_iterations) >
+        numeric_limits<size_t>::max()) {
+        throw std::invalid_argument("--stoch-i is too large");
+    }
+    args.stochastic_iterations =
+        static_cast<size_t>(stochastic_iterations);
+    const long long stochastic_batch_size =
+        vm[VM_STOCHASTIC_BATCH_SIZE].as<long long>();
+    if (stochastic_batch_size <= 0)
+        throw std::invalid_argument("--stoch-batch must be positive");
+    if (static_cast<uintmax_t>(stochastic_batch_size) >
+        numeric_limits<size_t>::max()) {
+        throw std::invalid_argument("--stoch-batch is too large");
+    }
+    args.stochastic_batch_size = static_cast<size_t>(stochastic_batch_size);
 
     if (vm.count(VM_OUTPUT_FILENAME))
         args.output_filename = vm[VM_OUTPUT_FILENAME].as<string>();
@@ -359,6 +435,31 @@ void print_arguments(ProgramArgs args){
                       << args.split_bregman_mu << '\n';
             std::cout << "Split-Bregman iterations:\t"
                       << args.split_bregman_iterations << '\n';
+        } else if (args.decon_type == DeconvolutionType::stochastic) {
+            std::cout << "Stochastic regularizer:\t\t";
+            switch (args.stochastic_regularization) {
+                case StochasticRegularization::none:
+                    std::cout << "none";
+                    break;
+                case StochasticRegularization::identity:
+                    std::cout << "identity";
+                    break;
+                case StochasticRegularization::first_derivative:
+                    std::cout << "first-derivative";
+                    break;
+                case StochasticRegularization::laplacian:
+                    std::cout << "laplacian";
+                    break;
+            }
+            std::cout << '\n'
+                      << "Stochastic lambda:\t\t"
+                      << args.stochastic_lambda << '\n'
+                      << "Stochastic learning rate:\t"
+                      << args.stochastic_learning_rate << '\n'
+                      << "Stochastic iterations:\t\t"
+                      << args.stochastic_iterations << '\n'
+                      << "Stochastic batch size:\t\t"
+                      << args.stochastic_batch_size << '\n';
         }
     }
 
