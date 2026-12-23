@@ -96,25 +96,25 @@ def main() -> int:
     parser.add_argument(
         "--mse",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=False,
         help="calculate pixel mean squared error (default: enabled)",
     )
     parser.add_argument(
         "--histogram-mse",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=False,
         help="calculate normalized RGB histogram MSE (default: enabled)",
     )
     parser.add_argument(
         "--mae",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=False,
         help="calculate mean absolute error (default: enabled)",
     )
     parser.add_argument(
         "--rmse",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=False,
         help="calculate root mean squared error (default: enabled)",
     )
     parser.add_argument(

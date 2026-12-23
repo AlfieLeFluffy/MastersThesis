@@ -149,12 +149,12 @@ namespace DeconvRL
         Array2D<double> corrections = Array2D<double>::zeros(image.width, image.height);
         Array2D<double> sensitivity = generate_sensitivity(image, normalized_kernel);
         
-        ratios = generate_ratio(image, estimate, normalized_kernel, ratios);
 
         for (size_t iteration = 0;
              iteration < args.richardson_lucy_iterations;
              ++iteration) 
         {
+            ratios = generate_ratio(image, estimate, normalized_kernel, ratios);
             corrections = generate_correction(ratios, normalized_kernel);
             const auto multiplicative_update = estimate.emul(corrections);
             estimate = update_estimate(estimate, corrections, sensitivity);

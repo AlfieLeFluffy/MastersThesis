@@ -115,5 +115,5 @@ DeconKit has been developed to require minimal external and system libraries. Th
 - **OPENACC library** (if selected)
 - **CUDA library** (if selected)
 
-The program also requires a compiler with the ability to use computation offloading libraries, such as **gcc**. 
+The program also requires a compiler with the ability to use computation offloading libraries. The OpenACC backend on `sc-gpu` uses the NVIDIA HPC SDK.
 

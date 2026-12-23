@@ -236,12 +236,12 @@ namespace DeconvWRL
         Array2D<double> corrections = Array2D<double>::zeros(image.width, image.height);
         Array2D<float> update = Array2D<float>::zeros(image.width, image.height);
         
-        ratios = generate_ratio(image, estimate, normalized_kernel, ratios);
 
         for (size_t iteration = 0;
             iteration < args.richardson_lucy_iterations;
             ++iteration) 
         {
+            ratios = generate_ratio(image, estimate, normalized_kernel, ratios);
             corrections = generate_correction(ratios, normalized_kernel);
             update = generate_update(estimate, corrections, sensitivity);
             estimate = multilevel_wavelet_shrink(update, args.wavelet_threshold, args.wavelet_levels);
