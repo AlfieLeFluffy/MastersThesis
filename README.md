@@ -117,3 +117,120 @@ DeconKit has been developed to require minimal external and system libraries. Th
 
 The program also requires a compiler with the ability to use computation offloading libraries. The OpenACC backend on `sc-gpu` uses the NVIDIA HPC SDK.
 
+## Scripts
+
+The following scripts are for compilation and evaluation purposes.
+
+### Python virtual environment
+
+The evaluation scripts share their virtual environment functions from
+`eval/venv.sh`. To use them interactively, source the helper file from the
+repository root:
+
+```bash
+source eval/venv.sh
+create_venv            # Creates .venv; optionally pass a directory.
+activate_venv          # Activates .venv; optionally pass the directory.
+deactivate_venv        # Deactivates the currently active environment.
+```
+
+`create_venv` also installs `eval/requirements.txt`. For example,
+`create_venv eval-env` and `activate_venv eval-env` use a virtual environment in
+`eval-env`. Both evaluation scripts source this shared helper and create and
+activate the repository `.venv` if it does not exist.
+
+### Creating a kernel
+
+Create a normalized 3x3 float32 Gaussian kernel at `data/kernel/test.h5` (the
+script sets up the shared environment and dependencies automatically):
+
+```bash
+bash eval/create_kernel.sh
+```
+
+Choose any positive square size and optionally set the Gaussian standard
+deviation. By default, sigma is `size / 6`:
+
+```bash
+bash eval/create_kernel.sh --size 7 --sigma 1.2 data/kernel/custom.h5
+```
+
+The same script can create normalized motion-blur and circular out-of-focus
+kernels:
+
+```bash
+bash eval/create_kernel.sh --type motion --size 15 --angle 30 data/kernel/motion.h5
+bash eval/create_kernel.sh --type out-of-focus --size 9 data/kernel/defocus.h5
+```
+
+Motion angle is in degrees, with zero horizontal. Out-of-focus kernel size is
+the square support; its circular disk radius is `size / 2` rounded down.
+
+### Evaluating a directory of kernels
+
+For every `.h5` or `.hdf5` file directly inside the kernel directory, blur the
+input with that kernel, restore it using Wiener deconvolution, then compare the
+restored result with the grayscale reference:
+
+```bash
+bash eval/run_evaluations.sh data/img/cat.png data/kernel build/DeconKit run_out.tmp
+# Optionally set the Wiener noise-to-signal power ratio K:
+bash eval/run_evaluations.sh data/img/cat.png data/kernel build/DeconKit run_out.tmp 0.01
+```
+
+The script reports MSE, MAE, RMSE, PSNR, histogram MSE, and SSIM for each
+restored image. Temporary images are removed when it finishes.
+
+### Deconvolving a blurred and noisy image with every method
+
+This script creates a Gaussian-blurred image, adds reproducible Gaussian noise,
+then runs all six deconvolution methods and evaluates each result against the
+DeconKit grayscale conversion of the original. It currently uses separately tuned
+parameters for noisy and no-noise runs on `data/fits/w1754v01t_d0f.png`:
+
+```bash
+bash eval/deconvolve_image.sh data/fits/w1754v01t_d0f.png build-openmp/DeconKit output
+```
+
+The output directory contains `w1754v01t_d0f_blurred.png`,
+`w1754v01t_d0f_blurred_noisy.png`, a restored PNG for each method (with its
+parameter values in the filename), and matching text files containing each
+command's output and evaluation metrics.
+
+The blur uses a 31x31 Gaussian kernel with sigma 1.5; added noise uses sigma 15
+and seed 0.
+
+To test deconvolution without adding noise, pass `--no-noise`. The blurred image
+is used directly, no `_blurred_noisy.png` is created, and result filenames end
+in `_no-noise` to distinguish them from noisy runs:
+
+```bash
+bash eval/deconvolve_image.sh --no-noise \
+  data/fits/w1754v01t_d0f.png build-openmp/DeconKit output-no-noise
+```
+
+### Cropping the same region from a series of images
+
+Use the same top-left pixel coordinate and crop dimensions for every supported
+image directly inside an input directory:
+
+```bash
+python3 eval/crop_images.py images crops --box 150 100 128 128
+```
+
+The box arguments are `X Y WIDTH HEIGHT`. Each crop is saved as
+`<original_name>_crop.<extension>` in the output directory. Supported formats
+are PNG, JPEG, BMP, TIFF, and WebP; images that are too small for the selected
+box are reported and skipped.
+
+### Quick build and evaluation
+
+A script to run a quick build and evaluation is `run.sh`.
+
+```bash
+bash run.sh
+```
+
+This will build the DeconKit executable and run the `run_evaluation.sh` 
+script with a default output file `run_out.tmp`.
+
